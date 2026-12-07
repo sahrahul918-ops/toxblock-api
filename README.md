@@ -37,6 +37,8 @@ The extension needs permission to run on all HTTP/HTTPS websites. It scans brows
 ## 🌐 Public API and privacy
 The extension sends the visible text it analyzes and resized image previews to [the ToxBlock API](https://sahrahul918-ops-toxblock-api.hf.space). These payloads are used for classification through Gradio's asynchronous API. Do not use the extension on sensitive content unless you are comfortable sending it to this service.
 
+See the [ToxBlock AI Privacy Policy](PRIVACY.md) for details about data handling.
+
 The free Hugging Face ZeroGPU Space uses the GPU for image checks and CPU for text checks. Free accounts have limited daily GPU time, and Spaces can sleep when idle and take time to wake.
 
 ## 🧪 Run locally
