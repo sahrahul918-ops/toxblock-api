@@ -10,23 +10,37 @@ pinned: false
 
 # ToxBlock AI 🛡️
 
-A real-time, AI-powered browser extension designed to dynamically detect and blur toxic text and explicit images on WhatsApp Web. 
+A browser extension and local API that check visible webpage text and images for toxic content and weapons, then blur matching content.
 
 ## 🚀 Features
-* **Real-Time DOM Scanning:** Utilizes JavaScript `MutationObserver` to continuously scan dynamically loaded React elements on WhatsApp Web without impacting browser performance.
+* **Visible-Content Scanning:** Checks visible text and `<img>` elements on HTTP/HTTPS webpages, including dynamically loaded content and WhatsApp Web.
 * **Multimodal AI Detection:** 
-  * **Text:** Processes incoming chat bubbles through a custom NLP pipeline (`jigsaw_model.pkl` & TF-IDF vectorizer).
-  * **Images:** Uses OpenAI's **CLIP** (`clip-vit-base-patch32`) zero-shot classification to inspect image URLs for weapons, blood, and gore.
-* **Click-to-Reveal:** Implements brute-force CSS injection to bypass strict WhatsApp stylesheets, allowing users to click a masked message to temporarily reveal it.
-* **Seamless Backend:** A high-performance asynchronous **FastAPI** server that communicates with the frontend via secure **ngrok** tunnels.
+  * **Text:** Checks visible webpage text using a custom NLP pipeline (`jigsaw_model.pkl` and the TF-IDF vectorizer).
+  * **Images:** Uses **CLIP** (`clip-vit-base-patch32`) zero-shot classification for weapons, blood, and gore. The extension sends a resized preview to the local API; if the browser cannot read an image directly, the extension fetches the public image without credentials and prepares a preview locally.
+* **Click-to-Reveal:** Click a blurred item to reveal it.
+* **Local Processing:** Classification requests go to the API at `127.0.0.1:7860`; this setup does not use ngrok or a hosted classification service.
 
 ## 🛠️ Tech Stack
 * **Frontend:** JavaScript (ES6+), WebExtensions API, HTML5/CSS3
-* **Backend:** Python 3, FastAPI, Uvicorn, ngrok
+* **Backend:** Python 3, FastAPI, Uvicorn
 * **Machine Learning:** PyTorch, Hugging Face Transformers, Scikit-learn, Pillow (PIL)
 
 ## ⚙️ How it Works
-1. The extension injects `content.js` into WhatsApp Web, targeting specific message container classes (e.g., `.selectable-text`).
-2. Text and image URLs are forwarded to `background.js`, which sends an async POST request to the FastAPI server via an ngrok tunnel.
-3. The AI processes the payload. If confidence thresholds are exceeded (e.g., > 35% for weapons), a `True` flag is returned.
-4. The extension applies an overriding grey mask and blur filter to the specific DOM element.
+1. The extension scans visible text and `<img>` elements on HTTP/HTTPS webpages as content appears or becomes visible.
+2. Text and resized image previews are sent to the local FastAPI server.
+3. The AI classifies the payload. A dangerous image label at 35% confidence or higher returns a `True` flag.
+4. The extension blurs matching content; click it to reveal.
+
+The extension needs permission to run on all HTTP/HTTPS websites. It scans browser webpage content, not desktop applications or browser controls. It currently checks visible text and `<img>` elements; it does not inspect video frames, CSS background images, or content inside embedded frames.
+
+## 🧪 Run locally
+1. Start the API using Docker from the project directory:
+   ```sh
+   docker build -t toxblock-api .
+   docker run --rm --name toxblock-api -p 7860:7860 toxblock-api
+   ```
+2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable **Developer mode**, and choose **Load unpacked**. Approve the requested access to websites.
+3. Select this project's `extension` folder.
+4. Open or reload the webpages you want scanned. Visible text and resized image previews are checked against `http://127.0.0.1:7860`; toxic results are blurred and can be clicked to reveal.
+
+The extension requires the API container to remain running. API requests and failures are visible in the browser's developer console.
