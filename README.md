@@ -1,3 +1,13 @@
+---
+title: ToxBlock AI
+emoji: 🛡️
+colorFrom: red
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # ToxBlock AI 🛡️
 
 A real-time, AI-powered browser extension designed to dynamically detect and blur toxic text and explicit images on WhatsApp Web. 
