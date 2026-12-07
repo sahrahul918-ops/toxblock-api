@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://127.0.0.1:7860";
+const API_BASE_URL = "https://sahrahul918-ops-toxblock-api.hf.space";
 const MAX_SOURCE_IMAGE_BYTES = 16 * 1024 * 1024;
 
 function isPrivateHost(hostname) {

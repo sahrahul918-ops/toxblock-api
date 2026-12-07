@@ -4,7 +4,6 @@ import logging
 from io import BytesIO
 
 import joblib
-import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
@@ -53,31 +52,12 @@ async def check_image(request: Request):
         raise HTTPException(status_code=400, detail="Expected a JSON object.")
 
     image_base64 = data.get("image_base64")
-    if image_base64:
-        if not isinstance(image_base64, str):
-            raise HTTPException(status_code=400, detail="image_base64 must be a string.")
-        try:
-            image_bytes = base64.b64decode(image_base64, validate=True)
-        except (binascii.Error, ValueError) as exc:
-            raise HTTPException(status_code=400, detail="Invalid base64 image data.") from exc
-    else:
-        url = data.get("url", "")
-        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
-            raise HTTPException(
-                status_code=400,
-                detail="Provide either image_base64 or an HTTP(S) image URL.",
-            )
-        try:
-            response = requests.get(
-                url,
-                headers={"User-Agent": "Mozilla/5.0"},
-                timeout=5,
-            )
-            response.raise_for_status()
-            image_bytes = response.content
-        except requests.RequestException as exc:
-            logger.exception("Could not fetch image URL")
-            raise HTTPException(status_code=502, detail="Could not fetch image URL.") from exc
+    if not isinstance(image_base64, str) or not image_base64:
+        raise HTTPException(status_code=400, detail="Provide image_base64.")
+    try:
+        image_bytes = base64.b64decode(image_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid base64 image data.") from exc
 
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Image data is empty.")

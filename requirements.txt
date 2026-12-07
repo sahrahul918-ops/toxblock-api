@@ -2,7 +2,6 @@ fastapi
 uvicorn[standard]
 joblib
 scikit-learn
-requests
 pillow
 transformers
 torch

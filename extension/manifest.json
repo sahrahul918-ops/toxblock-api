@@ -2,11 +2,12 @@
   "manifest_version": 3,
   "name": "ToxBlock AI",
   "version": "1.0.0",
-  "description": "Check visible webpage text and images with the local ToxBlock API.",
+  "description": "Blur toxic text and weapon or graphic images on webpages.",
   "host_permissions": [
     "http://*/*",
     "https://*/*",
-    "http://127.0.0.1:7860/*"
+    "http://127.0.0.1:7860/*",
+    "https://sahrahul918-ops-toxblock-api.hf.space/*"
   ],
   "background": {
     "service_worker": "background.js"
