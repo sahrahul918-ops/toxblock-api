@@ -88,28 +88,80 @@ async function fetchImagePreview(urlValue) {
 
 async function sendApiRequest(type, payload) {
   const endpoints = {
-    checkPost: "/check_post",
-    checkImage: "/check_image",
+    checkPost: "check_post",
+    checkImage: "check_image",
   };
-  const endpoint = endpoints[type];
-  if (!endpoint) {
+  const apiName = endpoints[type];
+  if (!apiName) {
     throw new Error(`Unsupported ToxBlock request type: ${type}`);
   }
 
-  let requestPayload = payload;
-  if (type === "checkImage" && !payload?.image_base64 && payload?.url) {
-    requestPayload = await fetchImagePreview(payload.url);
+  let input;
+  if (type === "checkPost") {
+    if (typeof payload?.text !== "string") {
+      throw new Error("Text payload is invalid.");
+    }
+    input = payload.text;
+  } else {
+    let imagePayload = payload;
+    if (!imagePayload?.image_base64 && imagePayload?.url) {
+      imagePayload = await fetchImagePreview(imagePayload.url);
+    }
+    if (typeof imagePayload?.image_base64 !== "string" || !imagePayload.image_base64) {
+      throw new Error("Image preview is missing.");
+    }
+    input = imagePayload.image_base64;
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(requestPayload),
-  });
-  if (!response.ok) {
-    throw new Error(`API responded with HTTP ${response.status}`);
+  const requestPayload =
+    type === "checkPost" ? { text: input } : { image_base64: input };
+  const submissionResponse = await fetch(
+    `${API_BASE_URL}/gradio_api/call/v2/${apiName}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestPayload),
+    },
+  );
+  if (!submissionResponse.ok) {
+    throw new Error(`API responded with HTTP ${submissionResponse.status}`);
   }
-  return response.json();
+
+  const submission = await submissionResponse.json();
+  if (typeof submission.event_id !== "string" || !submission.event_id) {
+    throw new Error("API did not return an inference event ID.");
+  }
+
+  const resultResponse = await fetch(
+    `${API_BASE_URL}/gradio_api/call/${apiName}/${encodeURIComponent(submission.event_id)}`,
+  );
+  if (!resultResponse.ok) {
+    throw new Error(`API result request returned HTTP ${resultResponse.status}`);
+  }
+
+  const eventBlocks = (await resultResponse.text()).split(/\r?\n\r?\n/);
+  for (const block of eventBlocks) {
+    const lines = block.split(/\r?\n/);
+    const eventLine = lines.find((line) => line.startsWith("event: "));
+    const eventName = eventLine ? eventLine.slice(7).trim() : "";
+    const resultData = lines
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+
+    if (eventName === "error") {
+      throw new Error(`API inference failed: ${resultData || "unknown error"}`);
+    }
+    if (eventName === "complete") {
+      const results = JSON.parse(resultData);
+      if (!Array.isArray(results) || results.length !== 1 || typeof results[0] !== "boolean") {
+        throw new Error("API returned an invalid inference result.");
+      }
+      return { is_toxic: results[0] };
+    }
+  }
+
+  throw new Error("API stream ended without a completed inference result.");
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
